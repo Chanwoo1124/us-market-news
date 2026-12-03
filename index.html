@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미국 증시·경제 브리핑</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --text: #1a1a1a; --muted: #6b6b6b;
+    --line: #e4e4e0; --accent: #1f5fbf; --up: #0f8a4a; --down: #c0392b; --neutral: #8a6d00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141414; --card: #1e1e1e; --text: #ececec; --muted: #9a9a9a;
+            --line: #2e2e2e; --accent: #6aa3ff; --up: #3ecf7f; --down: #ff6b5e; --neutral: #e0b84a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; line-height: 1.6; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 60px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  .updated { color: var(--muted); font-size: 14px; }
+  .summary { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+             border-radius: 8px; padding: 16px 18px; margin: 22px 0; }
+  .summary h2 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .filters button { border: 1px solid var(--line); background: var(--card); color: var(--text);
+                    padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .filters button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 12px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .tag { border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+  .stars { color: var(--neutral); letter-spacing: 1px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card h3 a { color: var(--text); text-decoration: none; }
+  .card h3 a:hover { color: var(--accent); text-decoration: underline; }
+  .card p { margin: 0 0 8px; }
+  .impact { font-size: 14px; }
+  .impact.positive { color: var(--up); } .impact.negative { color: var(--down); } .impact.neutral { color: var(--neutral); }
+  .tickers span { display: inline-block; font-size: 12px; font-weight: 600; background: var(--bg);
+                  border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 4px; }
+  footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>미국 증시·경제 브리핑</h1>
+    <div class="updated" id="updated">불러오는 중…</div>
+  </header>
+
+  <section class="summary" id="summaryBox" hidden>
+    <h2>오늘의 시장 요약</h2>
+    <div id="summary"></div>
+  </section>
+
+  <nav class="filters" id="filters"></nav>
+  <main id="list"></main>
+
+  <footer>
+    기사 요약은 자동 생성되며 원문과 다를 수 있습니다. 정확한 내용은 원문 링크를 확인하세요.
+    이 페이지는 투자 권유가 아닙니다.
+  </footer>
+</div>
+
+<script>
+  const IMPACT_LABEL = { positive: "▲ 호재", negative: "▼ 악재", neutral: "● 중립" };
+  let data = null, current = "전체";
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+
+  function render() {
+    const list = document.getElementById("list");
+    const items = data.articles
+      .filter(a => current === "전체" || a.category === current)
+      .sort((a, b) => (b.importance || 0) - (a.importance || 0));
+    if (!items.length) { list.innerHTML = '<div class="empty">해당 분류의 기사가 없습니다.</div>'; return; }
+    list.innerHTML = items.map(a => `
+      <article class="card">
+        <div class="meta">
+          <span class="tag">${esc(a.category)}</span>
+          <span>${esc(a.source)}</span>
+          <span>${esc(a.published_at)}</span>
+          <span class="stars" title="중요도">${"★".repeat(a.importance || 0)}${"☆".repeat(5 - (a.importance || 0))}</span>
+        </div>
+        <h3><a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.title)}</a></h3>
+        <p>${esc(a.summary)}</p>
+        ${a.impact ? `<div class="impact ${esc(a.impact_direction || "neutral")}">${IMPACT_LABEL[a.impact_direction] || ""} ${esc(a.impact)}</div>` : ""}
+        ${a.tickers && a.tickers.length ? `<div class="tickers">${a.tickers.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+      </article>`).join("");
+  }
+
+  function renderFilters() {
+    const cats = ["전체", ...new Set(data.articles.map(a => a.category))];
+    const box = document.getElementById("filters");
+    box.innerHTML = cats.map(c => `<button class="${c === current ? "on" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+    box.querySelectorAll("button").forEach(b => b.onclick = () => { current = b.dataset.c; renderFilters(); render(); });
+  }
+
+  fetch("news.json?t=" + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      data = d;
+      const t = new Date(d.updated_at);
+      document.getElementById("updated").textContent =
+        "마지막 업데이트: " + t.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) + " (KST)";
+      if (d.market_summary) {
+        document.getElementById("summary").textContent = d.market_summary;
+        document.getElementById("summaryBox").hidden = false;
+      }
+      renderFilters(); render();
+    })
+    .catch(() => {
+      document.getElementById("updated").textContent = "뉴스 데이터를 불러오지 못했습니다.";
+    });
+</script>
+</body>
+</html>
